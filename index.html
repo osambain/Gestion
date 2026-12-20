@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gestion — Mes comptes</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="header">
+      <div class="container header-content">
+        <div>
+          <p class="eyebrow">Tableau de bord</p>
+          <h1>Gestion de mes comptes</h1>
+          <p class="subtitle">Suivez vos soldes et vos transactions au même endroit.</p>
+        </div>
+        <div class="total-card">
+          <span>Solde global</span>
+          <strong id="total-balance">0,00 €</strong>
+        </div>
+      </div>
+    </header>
+    <main class="container">
+      <section class="summary" aria-label="Résumé">
+        <article class="summary-card">
+          <span>Comptes</span>
+          <strong id="account-count">0</strong>
+        </article>
+        <article class="summary-card">
+          <span>Transactions</span>
+          <strong id="transaction-count">0</strong>
+        </article>
+      </section>
+      <div class="layout">
+        <section class="panel" aria-labelledby="accounts-title">
+          <div class="panel-header">
+            <h2 id="accounts-title">Comptes</h2>
+          </div>
+          <form id="account-form" class="form">
+            <label>
+              Nom du compte
+              <input id="account-name" name="name" type="text" required maxlength="80" placeholder="Compte courant">
+            </label>
+            <label>
+              Solde initial
+              <input id="account-initial-balance" name="initialBalance" type="number" step="0.01" value="0" required>
+            </label>
+            <button type="submit">Ajouter le compte</button>
+          </form>
+          <ul id="account-list" class="item-list"></ul>
+          <p id="accounts-empty" class="empty">Aucun compte pour le moment.</p>
+        </section>
+        <section class="panel" aria-labelledby="transactions-title">
+          <div class="panel-header">
+            <h2 id="transactions-title">Transactions</h2>
+          </div>
+          <form id="transaction-form" class="form">
+            <label>
+              Compte
+              <select id="transaction-account" name="accountId" required></select>
+            </label>
+            <label>
+              Description
+              <input id="transaction-description" name="description" type="text" required maxlength="120" placeholder="Courses, salaire...">
+            </label>
+            <div class="form-row">
+              <label>
+                Montant
+                <input id="transaction-amount" name="amount" type="number" step="0.01" required placeholder="-25.50">
+              </label>
+              <label>
+                Date
+                <input id="transaction-date" name="date" type="date" required>
+              </label>
+            </div>
+            <p class="hint">Utilisez un montant négatif pour une dépense et positif pour une recette.</p>
+            <button id="transaction-submit" type="submit">Ajouter la transaction</button>
+          </form>
+          <ul id="transaction-list" class="item-list"></ul>
+          <p id="transactions-empty" class="empty">Aucune transaction pour le moment.</p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
