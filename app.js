@@ -75,9 +75,26 @@ function getToday() {
   return local.toISOString().slice(0, 10);
 }
 
+function createInitialState() {
+  return {
+    accounts: [
+      {
+        id: 'compte-courant',
+        name: 'Compte courant',
+        initialBalance: 0
+      }
+    ],
+    transactions: []
+  };
+}
+
 function loadState(storage) {
   try {
-    const saved = JSON.parse(storage.getItem(STORAGE_KEY) || 'null');
+    const raw = storage.getItem(STORAGE_KEY);
+    if (!raw) {
+      return createInitialState();
+    }
+    const saved = JSON.parse(raw);
     if (!saved || !Array.isArray(saved.accounts) || !Array.isArray(saved.transactions)) {
       return { accounts: [], transactions: [] };
     }

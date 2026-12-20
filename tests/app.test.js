@@ -63,3 +63,12 @@ test('loadState retourne un état vide si les données sont invalides', () => {
   const storage = { getItem: () => '{invalid' };
   assert.deepEqual(loadState(storage), { accounts: [], transactions: [] });
 });
+
+test('loadState crée un compte courant quand aucune donnée n’est sauvegardée', () => {
+  const storage = { getItem: () => null };
+  const state = loadState(storage);
+  assert.equal(state.accounts.length, 1);
+  assert.equal(state.accounts[0].name, 'Compte courant');
+  assert.equal(state.accounts[0].initialBalance, 0);
+  assert.deepEqual(state.transactions, []);
+});
