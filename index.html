@@ -57,8 +57,20 @@
           </div>
           <form id="transaction-form" class="form">
             <label>
-              Compte
+              Type
+              <select id="transaction-type" name="type" required>
+                <option value="expense">Dépense</option>
+                <option value="income">Revenu</option>
+                <option value="transfer">Virement</option>
+              </select>
+            </label>
+            <label>
+              <span id="transaction-account-label">Compte</span>
               <select id="transaction-account" name="accountId" required></select>
+            </label>
+            <label id="destination-account-field" hidden>
+              Compte destination
+              <select id="destination-account" name="destinationAccountId"></select>
             </label>
             <label>
               Description
@@ -67,14 +79,14 @@
             <div class="form-row">
               <label>
                 Montant
-                <input id="transaction-amount" name="amount" type="number" step="0.01" required placeholder="-25.50">
+                <input id="transaction-amount" name="amount" type="number" step="0.01" min="0.01" required placeholder="25.50">
               </label>
               <label>
                 Date
                 <input id="transaction-date" name="date" type="date" required>
               </label>
             </div>
-            <p class="hint">Utilisez un montant négatif pour une dépense et positif pour une recette.</p>
+            <p id="transaction-hint" class="hint">Saisissez un montant positif : il sera débité du compte sélectionné.</p>
             <button id="transaction-submit" type="submit">Ajouter la transaction</button>
           </form>
           <ul id="transaction-list" class="item-list"></ul>

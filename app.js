@@ -18,10 +18,28 @@ function roundMoney(value) {
   return Math.round((value + Number.EPSILON) * 100) / 100;
 }
 
+function getTransactionEffect(transaction, accountId) {
+  if (transaction.type === 'transfer') {
+    const amount = Math.abs(transaction.amount);
+    if (transaction.accountId === accountId) {
+      return -amount;
+    }
+    if (transaction.destinationAccountId === accountId) {
+      return amount;
+    }
+    return 0;
+  }
+  if (transaction.accountId !== accountId) {
+    return 0;
+  }
+  return transaction.amount;
+}
+
 function getAccountBalance(account, transactions) {
-  const transactionsTotal = transactions
-    .filter((transaction) => transaction.accountId === account.id)
-    .reduce((total, transaction) => total + transaction.amount, 0);
+  const transactionsTotal = transactions.reduce(
+    (total, transaction) => total + getTransactionEffect(transaction, account.id),
+    0
+  );
   return roundMoney(account.initialBalance + transactionsTotal);
 }
 
@@ -116,10 +134,15 @@ function initializeApp() {
     accountList: document.getElementById('account-list'),
     accountsEmpty: document.getElementById('accounts-empty'),
     transactionForm: document.getElementById('transaction-form'),
+    transactionType: document.getElementById('transaction-type'),
+    transactionAccountLabel: document.getElementById('transaction-account-label'),
     transactionAccount: document.getElementById('transaction-account'),
+    destinationField: document.getElementById('destination-account-field'),
+    destinationAccount: document.getElementById('destination-account'),
     transactionDescription: document.getElementById('transaction-description'),
     transactionAmount: document.getElementById('transaction-amount'),
     transactionDate: document.getElementById('transaction-date'),
+    transactionHint: document.getElementById('transaction-hint'),
     transactionSubmit: document.getElementById('transaction-submit'),
     transactionList: document.getElementById('transaction-list'),
     transactionsEmpty: document.getElementById('transactions-empty')
@@ -127,38 +150,65 @@ function initializeApp() {
 
   elements.transactionDate.value = getToday();
 
+  function updateTransactionForm() {
+    const isTransfer = elements.transactionType.value === 'transfer';
+    const requiredAccounts = isTransfer ? 2 : 1;
+    elements.destinationField.hidden = !isTransfer;
+    elements.destinationAccount.required = isTransfer;
+    elements.destinationAccount.disabled = !isTransfer || state.accounts.length === 0;
+    elements.transactionAccountLabel.textContent = isTransfer ? 'Compte source' : 'Compte';
+    elements.transactionSubmit.disabled = state.accounts.length < requiredAccounts;
+
+    if (isTransfer && state.accounts.length < 2) {
+      elements.transactionHint.textContent =
+        'Ajoutez au moins deux comptes pour effectuer un virement.';
+    } else if (isTransfer) {
+      elements.transactionHint.textContent =
+        'Saisissez un montant positif : il sera débité du compte source et crédité du compte destination.';
+    } else if (elements.transactionType.value === 'income') {
+      elements.transactionHint.textContent =
+        'Saisissez un montant positif : il sera crédité du compte sélectionné.';
+    } else {
+      elements.transactionHint.textContent =
+        'Saisissez un montant positif : il sera débité du compte sélectionné.';
+    }
+  }
+
   function saveAndRender() {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     render();
   }
 
-  function renderAccountOptions() {
-    const selectedAccount = elements.transactionAccount.value;
-    elements.transactionAccount.replaceChildren();
+  function updateAccountSelect(select) {
+    const selectedAccount = select.value;
+    select.replaceChildren();
 
     if (state.accounts.length === 0) {
       const option = document.createElement('option');
       option.value = '';
       option.textContent = 'Ajoutez d’abord un compte';
-      elements.transactionAccount.append(option);
-      elements.transactionAccount.disabled = true;
-      elements.transactionSubmit.disabled = true;
+      select.append(option);
+      select.disabled = true;
       return;
     }
 
-    elements.transactionAccount.disabled = false;
-    elements.transactionSubmit.disabled = false;
-
+    select.disabled = false;
     for (const account of state.accounts) {
       const option = document.createElement('option');
       option.value = account.id;
       option.textContent = account.name;
-      elements.transactionAccount.append(option);
+      select.append(option);
     }
 
     if (state.accounts.some((account) => account.id === selectedAccount)) {
-      elements.transactionAccount.value = selectedAccount;
+      select.value = selectedAccount;
     }
+  }
+
+  function renderAccountOptions() {
+    updateAccountSelect(elements.transactionAccount);
+    updateAccountSelect(elements.destinationAccount);
+    updateTransactionForm();
   }
 
   function createDeleteButton(label, onClick) {
@@ -200,7 +250,9 @@ function initializeApp() {
         }
         state.accounts = state.accounts.filter((candidate) => candidate.id !== account.id);
         state.transactions = state.transactions.filter(
-          (transaction) => transaction.accountId !== account.id
+          (transaction) =>
+            transaction.accountId !== account.id &&
+            transaction.destinationAccountId !== account.id
         );
         saveAndRender();
       });
@@ -216,7 +268,13 @@ function initializeApp() {
     elements.transactionsEmpty.hidden = transactions.length > 0;
 
     for (const transaction of transactions) {
+      const isTransfer = transaction.type === 'transfer';
       const account = state.accounts.find((candidate) => candidate.id === transaction.accountId);
+      const destinationAccount = isTransfer
+        ? state.accounts.find(
+            (candidate) => candidate.id === transaction.destinationAccountId
+          )
+        : null;
       const item = document.createElement('li');
       item.className = 'item transaction-item';
 
@@ -228,17 +286,26 @@ function initializeApp() {
 
       const meta = document.createElement('span');
       meta.className = 'meta';
-      meta.textContent = `${formatDate(transaction.date)} · ${
-        account ? account.name : 'Compte supprimé'
-      }`;
-
-      details.append(description, meta);
 
       const amount = document.createElement('span');
-      amount.className = `amount ${transaction.amount >= 0 ? 'positive' : 'negative'}`;
-      amount.textContent = `${transaction.amount > 0 ? '+' : ''}${formatCurrency(
-        transaction.amount
-      )}`;
+
+      if (isTransfer) {
+        meta.textContent = `Virement · ${formatDate(transaction.date)} · ${
+          account ? account.name : 'Compte supprimé'
+        } → ${destinationAccount ? destinationAccount.name : 'Compte supprimé'}`;
+        amount.className = 'amount transfer';
+        amount.textContent = formatCurrency(transaction.amount);
+      } else {
+        meta.textContent = `${formatDate(transaction.date)} · ${
+          account ? account.name : 'Compte supprimé'
+        }`;
+        amount.className = `amount ${transaction.amount >= 0 ? 'positive' : 'negative'}`;
+        amount.textContent = `${transaction.amount > 0 ? '+' : ''}${formatCurrency(
+          transaction.amount
+        )}`;
+      }
+
+      details.append(description, meta);
 
       const deleteButton = createDeleteButton('Supprimer', () => {
         state.transactions = state.transactions.filter(
@@ -281,26 +348,54 @@ function initializeApp() {
     saveAndRender();
   });
 
+  elements.transactionType.addEventListener('change', updateTransactionForm);
+
   elements.transactionForm.addEventListener('submit', (event) => {
     event.preventDefault();
+    const type = elements.transactionType.value;
     const accountId = elements.transactionAccount.value;
+    const destinationAccountId = elements.destinationAccount.value;
     const description = elements.transactionDescription.value.trim();
     const amount = normalizeAmount(elements.transactionAmount.value);
     const date = elements.transactionDate.value;
     const accountExists = state.accounts.some((account) => account.id === accountId);
+    const destinationExists = state.accounts.some(
+      (account) => account.id === destinationAccountId
+    );
 
-    if (!accountExists || !description || amount === null || amount === 0 || !date) {
+    if (!accountExists || !description || amount === null || amount <= 0 || !date) {
       return;
     }
 
-    state.transactions.push({
-      id: createId(),
-      accountId,
-      description,
-      amount,
-      date,
-      createdAt: new Date().toISOString()
-    });
+    if (type === 'transfer') {
+      if (!destinationExists || destinationAccountId === accountId) {
+        return;
+      }
+      state.transactions.push({
+        id: createId(),
+        type: 'transfer',
+        accountId,
+        destinationAccountId,
+        description,
+        amount,
+        date,
+        createdAt: new Date().toISOString()
+      });
+    } else {
+      if (type !== 'expense' && type !== 'income') {
+        return;
+      }
+      state.transactions.push({
+        id: createId(),
+        type,
+        accountId,
+        description,
+        amount: type === 'expense' ? -amount : amount,
+        date,
+        createdAt: new Date().toISOString()
+      });
+    }
+
     elements.transactionDescription.value = '';
     elements.transactionAmount.value = '';
     elements.transactionDate.value = getToday();

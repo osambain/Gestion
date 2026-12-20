@@ -72,3 +72,16 @@ test('loadState crée un compte courant quand aucune donnée n’est sauvegardé
   assert.equal(state.accounts[0].initialBalance, 0);
   assert.deepEqual(state.transactions, []);
 });
+
+test('les virements débitent le compte source et créditent la destination', () => {
+  const accounts = [
+    { id: 'a', initialBalance: 100 },
+    { id: 'b', initialBalance: 50 }
+  ];
+  const transactions = [
+    { type: 'transfer', accountId: 'a', destinationAccountId: 'b', amount: 30 }
+  ];
+  assert.equal(getAccountBalance(accounts[0], transactions), 70);
+  assert.equal(getAccountBalance(accounts[1], transactions), 80);
+  assert.equal(getTotalBalance(accounts, transactions), 150);
+});
